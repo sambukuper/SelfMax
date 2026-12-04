@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - selfmax-v1
+      - selfmax-v2
 
 # Test-build signing password. The keystore is generated fresh inside the
 # runner on every run and never leaves it, so this signature is only good
@@ -25,6 +26,38 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      # SelfMax V2 only: run the crypto unit tests on the JVM before
+      # anything is packed, so a broken cipher fails the build early.
+      - name: Run SelfMax crypto tests (V2 branch only)
+        if: github.ref == 'refs/heads/selfmax-v2'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/smx-test
+          javac -encoding UTF-8 -d /tmp/smx-test \
+            selfmax-crypto/src/one/me/selfmax/SelfMaxCrypto.java \
+            selfmax-crypto/test/one/me/selfmax/SelfMaxCryptoTest.java
+          java -cp /tmp/smx-test one.me.selfmax.SelfMaxCryptoTest
+
+      # SelfMax V2 only: compile the Java helper, dex it with d8 and
+      # baksmali it into a fourth smali tree that apktool picks up.
+      - name: Build the SelfMax crypto helper into smali_classes4 (V2 branch only)
+        if: github.ref == 'refs/heads/selfmax-v2'
+        run: |
+          set -euo pipefail
+          android_jar="$(ls -d "$ANDROID_HOME"/platforms/*/android.jar | sort -V | tail -n 1)"
+          build_tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          mkdir -p /tmp/smx-classes /tmp/smx-dex
+          javac -encoding UTF-8 -cp "$android_jar" -d /tmp/smx-classes \
+            selfmax-crypto/src/one/me/selfmax/*.java
+          "${build_tools}d8" --min-api 26 --output /tmp/smx-dex \
+            /tmp/smx-classes/one/me/selfmax/*.class
+          curl -fsSL -o /tmp/baksmali.jar \
+            https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar
+          rm -rf 26.34.1-1.5.3/smali_classes4
+          java -jar /tmp/baksmali.jar disassemble /tmp/smx-dex/classes.dex \
+            -o 26.34.1-1.5.3/smali_classes4
+          ls 26.34.1-1.5.3/smali_classes4/one/me/selfmax/
 
       - name: Install apktool 2.10.0
         run: |
