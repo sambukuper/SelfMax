@@ -13,7 +13,7 @@
 # To cut a release: bump VERSION, this constant and apktool.yml
 # (versionName = the version, versionCode = 1000000 + this constant),
 # commit, then tag the release "v<version>".
-.field public static final CURRENT_BUILD:I = 1000008
+.field public static final CURRENT_BUILD:I = 1000009
 
 .field private static started:Z
 
