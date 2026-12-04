@@ -115,7 +115,16 @@ jobs:
           RELEASE_SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -n "${SIGNING_KEYSTORE_BASE64:-}" ]; then
+          # Preferred source: the password-protected release keystore stored
+          # in signing/ in this repository; its password is the
+          # SIGNING_PASSWORD repository secret.
+          if [ -f signing/selfmax-release.keystore ] && [ -n "${RELEASE_SIGNING_PASSWORD:-}" ]; then
+            {
+              echo "KEYSTORE_FILE=signing/selfmax-release.keystore"
+              echo "KEYSTORE_PASSWORD=$RELEASE_SIGNING_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the permanent SelfMax release key from the repository checkout."
+          elif [ -n "${SIGNING_KEYSTORE_BASE64:-}" ]; then
             echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > selfmax-release.keystore
             {
               echo "KEYSTORE_FILE=selfmax-release.keystore"
