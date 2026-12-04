@@ -17,6 +17,16 @@ public final class SelfMaxHooks {
     public static final String WRONG_KEY_PLACEHOLDER =
             "[SelfMax: encrypted message, wrong key]";
 
+    // Render diagnostics, read by /smx debug. renderCalls counts every
+    // onRender invocation; lastRenderDiag records the most recent call
+    // where either side looked like an envelope ("none" when no such
+    // call happened yet). Together they tell, on device, whether the
+    // render hook runs at all for a chat and what it saw: "ok" means a
+    // message decrypted, "wrongkey" means the envelope is ours but no
+    // held key opens it, "nokey" means no key is stored.
+    public static volatile int renderCalls = 0;
+    public static volatile String lastRenderDiag = "none";
+
     private SelfMaxHooks() {
     }
 
@@ -66,7 +76,8 @@ public final class SelfMaxHooks {
                     toast(ctx, "SelfMax debug: chat=" + chatId
                             + " enabled=" + SelfMaxStore.isEnabled(ctx, chatId)
                             + " key=" + SelfMaxStore.hasKey(ctx, chatId)
-                            + " keys=" + SelfMaxStore.getAllKeys(ctx).size());
+                            + " keys=" + SelfMaxStore.getAllKeys(ctx).size()
+                            + " render=" + renderCalls + " " + lastRenderDiag);
                     break;
                 default:
                     toast(ctx, cmd.error != null ? cmd.error : SelfMaxCommand.USAGE);
@@ -153,21 +164,29 @@ public final class SelfMaxHooks {
             if (ctx == null) {
                 return display;
             }
+            renderCalls++;
+            boolean rawEnc = rawText != null
+                    && SelfMaxCrypto.looksEncrypted(rawText);
+            boolean dispEnc = display != null
+                    && SelfMaxCrypto.looksEncrypted(display.toString());
             String wire = null;
-            if (rawText != null && SelfMaxCrypto.looksEncrypted(rawText)) {
+            if (rawEnc) {
                 wire = rawText;
-            } else if (display != null
-                    && SelfMaxCrypto.looksEncrypted(display.toString())) {
+            } else if (dispEnc) {
                 wire = display.toString();
             }
             if (wire == null) {
                 return display;
             }
+            String diag = "chat=" + chatId
+                    + " raw=" + (rawEnc ? "Y" : "N")
+                    + " disp=" + (dispEnc ? "Y" : "N") + " ";
             if (SelfMaxStore.isEnabled(ctx, chatId)) {
                 byte[] key = SelfMaxStore.getKey(ctx, chatId);
                 if (key != null) {
                     String plain = SelfMaxCrypto.decrypt(chatId, key, wire);
                     if (plain != null) {
+                        lastRenderDiag = diag + "ok";
                         return plain;
                     }
                 }
@@ -187,19 +206,23 @@ public final class SelfMaxHooks {
                 String plain = SelfMaxCrypto.decrypt(
                         e.getKey(), e.getValue(), wire);
                 if (plain != null) {
+                    lastRenderDiag = diag + "ok";
                     return plain;
                 }
                 if (e.getKey() != chatId) {
                     plain = SelfMaxCrypto.decrypt(
                             chatId, e.getValue(), wire);
                     if (plain != null) {
+                        lastRenderDiag = diag + "ok";
                         return plain;
                     }
                 }
             }
             if (!all.isEmpty()) {
+                lastRenderDiag = diag + "wrongkey";
                 return WRONG_KEY_PLACEHOLDER;
             }
+            lastRenderDiag = diag + "nokey";
             return display;
         } catch (Throwable t) {
             return display;

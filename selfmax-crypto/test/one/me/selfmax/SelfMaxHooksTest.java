@@ -181,6 +181,28 @@ public final class SelfMaxHooksTest {
                 SelfMaxHooks.onSend(ctx, chatId, "/smx off") == null);
         check("send after /smx off returns plaintext again",
                 "hello".equals(SelfMaxHooks.onSend(ctx, chatId, "hello")));
+        // Render diagnostics for /smx debug: a successful decrypt is
+        // recorded as ok, a plain render leaves the diagnosis alone
+        // but still counts as a render call, and a wrong-key render
+        // is recorded as wrongkey.
+        SelfMaxHooks.onSend(ctx, chatId, "/smx back on");
+        String wire2 = SelfMaxCrypto.encrypt(
+                chatId, SelfMaxStore.getKey(ctx, chatId), "hello");
+        check("fixture envelope produced after re-pairing", wire2 != null);
+        SelfMaxHooks.renderCalls = 0;
+        SelfMaxHooks.lastRenderDiag = "none";
+        check("render diag records a successful decrypt",
+                "hello".equals(SelfMaxHooks.onRender(
+                        ctx, chatId, wire2, wire2))
+                        && SelfMaxHooks.lastRenderDiag.endsWith("ok")
+                        && SelfMaxHooks.renderCalls == 1);
+        SelfMaxHooks.onRender(ctx, chatId, "plain", "plain");
+        check("plain render counts but leaves the diag alone",
+                SelfMaxHooks.lastRenderDiag.endsWith("ok")
+                        && SelfMaxHooks.renderCalls == 2);
+        SelfMaxHooks.onRender(other, 999L, wire.toString(), wire.toString());
+        check("render diag records a wrong-key render",
+                SelfMaxHooks.lastRenderDiag.endsWith("wrongkey"));
 
         System.out.println("SelfMaxHooksTest: " + passed + " checks passed");
     }
