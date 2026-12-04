@@ -1,3 +1,4 @@
+== SelfMaxCryptoTest ==
 PASS: deriveKey returns 32 bytes
 PASS: phrase normalization gives same key
 PASS: chat-bound salt gives different key per chat
@@ -21,4 +22,30 @@ PASS: plain russian text is not an envelope
 PASS: over-long message refused
 PASS: envelope header is 53 58 01
 PASS: empty message envelope is 31 bytes
+ALL 23 CHECKS PASSED
+
+== SelfMaxCommandTest ==
+PASS: plain text is not a command
+PASS: null is not a command
+PASS: empty text is not a command
+PASS: /smx in the middle is not a command
+PASS: /smx at the end is not a command
+PASS: /smxfoo is not a command
+PASS: commands are case-sensitive
+PASS: isCommand agrees on plain text
+PASS: /smx off
+PASS: /smx off with outer spaces
+PASS: /smx status
+PASS: /smx <phrase>
+PASS: phrase argument is kept whole
+PASS: phrase argument is trimmed
+PASS: /smx SMX1.<...> is a pairing command
+PASS: pairing argument round-trips
+PASS: malformed pairing still routes to pairing (error surfaces later)
+PASS: bare /smx is an error
+PASS: /smx with only spaces is an error
+PASS: error carries the usage text
+PASS: /smx off is OFF, not a phrase
+PASS: /smx status is STATUS, not a phrase
+PASS: a phrase starting with off is still a phrase
 ALL 23 CHECKS PASSED

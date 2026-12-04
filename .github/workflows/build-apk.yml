@@ -27,8 +27,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # SelfMax V2 only: run the crypto unit tests on the JVM before
-      # anything is packed, so a broken cipher fails the build early.
+      # SelfMax V2 only: run the crypto and command unit tests on the
+      # JVM before anything is packed, so a broken cipher or a broken
+      # /smx command parser fails the build early.
       - name: Run SelfMax crypto tests (V2 branch only)
         if: github.ref == 'refs/heads/selfmax-v2'
         run: |
@@ -36,8 +37,11 @@ jobs:
           mkdir -p /tmp/smx-test
           javac -encoding UTF-8 -d /tmp/smx-test \
             selfmax-crypto/src/one/me/selfmax/SelfMaxCrypto.java \
-            selfmax-crypto/test/one/me/selfmax/SelfMaxCryptoTest.java
+            selfmax-crypto/src/one/me/selfmax/SelfMaxCommand.java \
+            selfmax-crypto/test/one/me/selfmax/SelfMaxCryptoTest.java \
+            selfmax-crypto/test/one/me/selfmax/SelfMaxCommandTest.java
           java -cp /tmp/smx-test one.me.selfmax.SelfMaxCryptoTest
+          java -cp /tmp/smx-test one.me.selfmax.SelfMaxCommandTest
 
       # SelfMax V2 only: compile the Java helper, dex it with d8 and
       # baksmali it into a fourth smali tree that apktool picks up.

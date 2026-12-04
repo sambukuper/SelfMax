@@ -20,14 +20,76 @@ public final class SelfMaxHooks {
     private SelfMaxHooks() {
     }
 
+    private static void toast(Context ctx, String message) {
+        try {
+            Toast.makeText(ctx, message, Toast.LENGTH_LONG).show();
+        } catch (Exception ignored) {
+            // Feedback is best-effort; the action itself already happened
+            // (or was refused) and the send stays blocked either way.
+        }
+    }
+
+    /**
+     * Executes a parsed /smx command against the store and reports the
+     * result with a toast. Never throws: any failure is shown as an
+     * error toast and the command message is still consumed.
+     */
+    private static void handleCommand(Context ctx, long chatId, SelfMaxCommand cmd) {
+        try {
+            switch (cmd.kind) {
+                case SET_PHRASE:
+                    if (SelfMaxStore.setPhrase(ctx, chatId, cmd.argument)) {
+                        toast(ctx, "SelfMax: encryption ON for this chat");
+                    } else {
+                        toast(ctx, "SelfMax: could not set the key, nothing sent");
+                    }
+                    break;
+                case SET_PAIRING:
+                    if (SelfMaxStore.setPairing(ctx, chatId, cmd.argument)) {
+                        toast(ctx, "SelfMax: encryption ON for this chat");
+                    } else {
+                        toast(ctx, "SelfMax: invalid pairing string, nothing sent");
+                    }
+                    break;
+                case OFF:
+                    SelfMaxStore.clear(ctx, chatId);
+                    toast(ctx, "SelfMax: encryption OFF for this chat");
+                    break;
+                case STATUS:
+                    boolean on = SelfMaxStore.isEnabled(ctx, chatId)
+                            && SelfMaxStore.hasKey(ctx, chatId);
+                    toast(ctx, on
+                            ? "SelfMax: encryption is ON for this chat"
+                            : "SelfMax: encryption is OFF for this chat");
+                    break;
+                default:
+                    toast(ctx, cmd.error != null ? cmd.error : SelfMaxCommand.USAGE);
+                    break;
+            }
+        } catch (Exception e) {
+            toast(ctx, "SelfMax: command failed, nothing sent");
+        }
+    }
+
     /**
      * Send hook. Returns the text to actually send: the original text
      * when encryption is off, the wire ciphertext when on, or null to
-     * block the send (too long / crypto failure), with a toast shown.
+     * block the send (command consumed / too long / crypto failure),
+     * with a toast shown.
+     *
+     * Commands (see SelfMaxCommand) are intercepted before everything
+     * else, whether encryption is currently on or off, and are never
+     * sent: they return null, which cancels the send through the same
+     * empty-text path the crypto-failure case uses.
      */
     public static CharSequence onSend(Context ctx, long chatId, CharSequence text) {
         if (text == null || ctx == null) {
             return text;
+        }
+        SelfMaxCommand cmd = SelfMaxCommand.parse(text);
+        if (cmd.kind != SelfMaxCommand.Kind.NONE) {
+            handleCommand(ctx, chatId, cmd);
+            return null;
         }
         if (!SelfMaxStore.isEnabled(ctx, chatId)) {
             return text;
@@ -38,13 +100,7 @@ public final class SelfMaxHooks {
         }
         String wire = SelfMaxCrypto.encrypt(chatId, key, text.toString());
         if (wire == null) {
-            try {
-                Toast.makeText(ctx,
-                        "SelfMax: message too long for encryption, not sent",
-                        Toast.LENGTH_LONG).show();
-            } catch (Exception ignored) {
-                // Fail closed even if the toast itself cannot be shown.
-            }
+            toast(ctx, "SelfMax: message too long for encryption, not sent");
             return null;
         }
         return wire;
