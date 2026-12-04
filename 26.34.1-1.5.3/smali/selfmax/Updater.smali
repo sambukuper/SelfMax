@@ -4,12 +4,16 @@
 
 
 # static fields
-# SelfMax release build number. The in-app updater compares this value with
-# the number parsed from the latest GitHub release tag, which must look like
-# "selfmax-<number>" (a plain "v<number>" tag is also accepted). To bump the
-# version for a new release, change this one constant and tag the GitHub
-# release "selfmax-<new number>" with the built APK attached as an asset.
-.field public static final CURRENT_BUILD:I = 0x4
+# SelfMax version, semver MAJOR.MINOR.PATCH (see VERSION at the repo root).
+# The in-app updater compares this value with the number parsed from the
+# latest GitHub release tag by parseBuild(): "v1.0.5" -> 1000005
+# (MAJOR * 1000000 + MINOR * 1000 + PATCH). Old tags "selfmax-<number>"
+# still parse as that plain number, so builds 1-4 keep updating to the
+# 1.0.5 bridge release; after it, releases are tagged "v<version>".
+# To cut a release: bump VERSION, this constant and apktool.yml
+# (versionName = the version, versionCode = 1000000 + this constant),
+# commit, then tag the release ("v<version>", bridge only: "selfmax-5").
+.field public static final CURRENT_BUILD:I = 1000005
 
 .field private static started:Z
 
@@ -52,7 +56,7 @@
 .end method
 
 .method public static parseBuild(Ljava/lang/String;)I
-    .locals 3
+    .locals 6
 
     const/4 v0, -0x1
 
@@ -70,13 +74,17 @@
 
     if-eqz v2, :cond_v
 
-    const/16 v1, 0x8
+    const/16 v2, 0x8
 
-    invoke-virtual {p0, v1}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+    invoke-virtual {p0, v2}, Ljava/lang/String;->substring(I)Ljava/lang/String;
 
-    move-result-object p0
+    move-result-object v1
 
-    goto :cond_int
+    invoke-static {v1}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+
+    move-result v0
+
+    goto :cond_ret
 
     :cond_v
     const-string v1, "v"
@@ -85,18 +93,86 @@
 
     move-result v2
 
-    if-eqz v2, :cond_int
+    if-eqz v2, :cond_bare
 
-    const/4 v1, 0x1
+    const/4 v2, 0x1
 
-    invoke-virtual {p0, v1}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+    invoke-virtual {p0, v2}, Ljava/lang/String;->substring(I)Ljava/lang/String;
 
-    move-result-object p0
+    move-result-object v1
 
-    :cond_int
-    invoke-static {p0}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+    goto :cond_check_dot
+
+    :cond_bare
+    move-object v1, p0
+
+    :cond_check_dot
+    const/16 v2, 0x2e
+
+    invoke-virtual {v1, v2}, Ljava/lang/String;->indexOf(I)I
+
+    move-result v2
+
+    if-gez v2, :cond_semver
+
+    invoke-static {v1}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
 
     move-result v0
+
+    goto :cond_ret
+
+    :cond_semver
+    const-string v2, "\\."
+
+    invoke-virtual {v1, v2}, Ljava/lang/String;->split(Ljava/lang/String;)[Ljava/lang/String;
+
+    move-result-object v3
+
+    const/4 v2, 0x0
+
+    aget-object v2, v3, v2
+
+    invoke-static {v2}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+
+    move-result v0
+
+    const v2, 0xf4240
+
+    mul-int/2addr v0, v2
+
+    array-length v2, v3
+
+    const/4 v4, 0x1
+
+    if-le v2, v4, :cond_ret
+
+    aget-object v4, v3, v4
+
+    invoke-static {v4}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+
+    move-result v4
+
+    const/16 v5, 0x3e8
+
+    mul-int/2addr v4, v5
+
+    add-int/2addr v0, v4
+
+    array-length v2, v3
+
+    const/4 v4, 0x2
+
+    if-le v2, v4, :cond_ret
+
+    aget-object v4, v3, v4
+
+    invoke-static {v4}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+
+    move-result v4
+
+    add-int/2addr v0, v4
+
+    goto :cond_ret
     :try_end_0
     .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :cond_ret
 
