@@ -687,6 +687,43 @@
 
     move-wide/from16 v18, v6
 
+    # SelfMax V2 render hook (site 1): decrypt the display text (v20)
+    # for paired chats. Chat id and raw text come from the message
+    # itself (Lk5b.h and Lk5b.g). When encryption is off, the helper
+    # returns the display text unchanged.
+    iget-object v0, v5, Lhtc;->o:Lxaa;
+
+    invoke-virtual {v0}, Lxaa;->b()Lk5b;
+
+    move-result-object v0
+
+    if-eqz v0, :selfmax_render_skip_1
+
+    iget-wide v1, v0, Lk5b;->h:J
+
+    iget-object v3, v0, Lk5b;->g:Ljava/lang/String;
+
+    if-eqz v3, :selfmax_render_skip_1
+
+    sget-object v4, Lru/ok/android/commons/app/ApplicationProvider;->a:Landroid/app/Application;
+
+    if-eqz v4, :selfmax_render_skip_1
+
+    move-object v6, v4
+
+    move-wide v7, v1
+
+    move-object v9, v3
+
+    move-object/from16 v10, v20
+
+    invoke-static/range {v6 .. v10}, Lone/me/selfmax/SelfMaxHooks;->onRender(Landroid/content/Context;JLjava/lang/String;Ljava/lang/CharSequence;)Ljava/lang/CharSequence;
+
+    move-result-object v0
+
+    move-object/from16 v20, v0
+
+    :selfmax_render_skip_1
     invoke-direct/range {v13 .. v49}, Lone/me/messages/list/loader/MessageModel;-><init>(JJJLjava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/String;Lzqk;ZZLx60;ZZLq9b;Lt7b;Ljava/lang/CharSequence;Lf8b;Lljl;ILst5;Ljava/lang/String;ZLjava/lang/Integer;ZLy8b;JZZLp5b;Le8b;III)V
 
     return-object v13
@@ -974,6 +1011,40 @@
 
     move-wide/from16 v18, v5
 
+    # SelfMax V2 render hook (site 2): same as site 1, display text in v20.
+    iget-object v0, v5, Lhtc;->o:Lxaa;
+
+    invoke-virtual {v0}, Lxaa;->b()Lk5b;
+
+    move-result-object v0
+
+    if-eqz v0, :selfmax_render_skip_2
+
+    iget-wide v1, v0, Lk5b;->h:J
+
+    iget-object v3, v0, Lk5b;->g:Ljava/lang/String;
+
+    if-eqz v3, :selfmax_render_skip_2
+
+    sget-object v4, Lru/ok/android/commons/app/ApplicationProvider;->a:Landroid/app/Application;
+
+    if-eqz v4, :selfmax_render_skip_2
+
+    move-object v6, v4
+
+    move-wide v7, v1
+
+    move-object v9, v3
+
+    move-object/from16 v10, v20
+
+    invoke-static/range {v6 .. v10}, Lone/me/selfmax/SelfMaxHooks;->onRender(Landroid/content/Context;JLjava/lang/String;Ljava/lang/CharSequence;)Ljava/lang/CharSequence;
+
+    move-result-object v0
+
+    move-object/from16 v20, v0
+
+    :selfmax_render_skip_2
     invoke-direct/range {v13 .. v49}, Lone/me/messages/list/loader/MessageModel;-><init>(JJJLjava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/String;Lzqk;ZZLx60;ZZLq9b;Lt7b;Ljava/lang/CharSequence;Lf8b;Lljl;ILst5;Ljava/lang/String;ZLjava/lang/Integer;ZLy8b;JZZLp5b;Le8b;III)V
 
     return-object v13
@@ -3349,6 +3420,40 @@
 
     move-object/from16 v34, v13
 
+    # SelfMax V2 render hook (site 3): same as site 1, display text in v28.
+    iget-object v0, v5, Lhtc;->o:Lxaa;
+
+    invoke-virtual {v0}, Lxaa;->b()Lk5b;
+
+    move-result-object v0
+
+    if-eqz v0, :selfmax_render_skip_3
+
+    iget-wide v1, v0, Lk5b;->h:J
+
+    iget-object v3, v0, Lk5b;->g:Ljava/lang/String;
+
+    if-eqz v3, :selfmax_render_skip_3
+
+    sget-object v4, Lru/ok/android/commons/app/ApplicationProvider;->a:Landroid/app/Application;
+
+    if-eqz v4, :selfmax_render_skip_3
+
+    move-object v6, v4
+
+    move-wide v7, v1
+
+    move-object v9, v3
+
+    move-object/from16 v10, v28
+
+    invoke-static/range {v6 .. v10}, Lone/me/selfmax/SelfMaxHooks;->onRender(Landroid/content/Context;JLjava/lang/String;Ljava/lang/CharSequence;)Ljava/lang/CharSequence;
+
+    move-result-object v0
+
+    move-object/from16 v28, v0
+
+    :selfmax_render_skip_3
     invoke-direct/range {v21 .. v57}, Lone/me/messages/list/loader/MessageModel;-><init>(JJJLjava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/String;Lzqk;ZZLx60;ZZLq9b;Lt7b;Ljava/lang/CharSequence;Lf8b;Lljl;ILst5;Ljava/lang/String;ZLjava/lang/Integer;ZLy8b;JZZLp5b;Le8b;III)V
 
     return-object v21

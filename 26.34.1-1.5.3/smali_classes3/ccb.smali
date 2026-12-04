@@ -803,6 +803,46 @@
 .method public static q1(Lccb;Ljava/lang/CharSequence;Ltt5;I)V
     .locals 9
 
+    # SelfMax V2 send hook: encrypt the text for paired chats before it
+    # is packed into the message params. Chat id is Lv33.a from the ccb.c
+    # delegate, the same value the send coroutine passes to the server
+    # API. Fail closed: the helper returns null on crypto failure and
+    # the empty-text path below then cancels the send.
+    iget-object v0, p0, Lccb;->c:Lnwh;
+
+    invoke-interface {v0}, Lnwh;->getValue()Ljava/lang/Object;
+
+    move-result-object v0
+
+    instance-of v1, v0, Lv33;
+
+    if-eqz v1, :selfmax_send_skip
+
+    check-cast v0, Lv33;
+
+    iget-wide v1, v0, Lv33;->a:J
+
+    const-wide/16 v7, 0x0
+
+    cmp-long v3, v1, v7
+
+    if-eqz v3, :selfmax_send_skip
+
+    sget-object v3, Lru/ok/android/commons/app/ApplicationProvider;->a:Landroid/app/Application;
+
+    if-eqz v3, :selfmax_send_skip
+
+    move-object v4, v3
+
+    move-wide v5, v1
+
+    move-object v7, p1
+
+    invoke-static/range {v4 .. v7}, Lone/me/selfmax/SelfMaxHooks;->onSend(Landroid/content/Context;JLjava/lang/CharSequence;)Ljava/lang/CharSequence;
+
+    move-result-object p1
+
+    :selfmax_send_skip
     and-int/lit8 p3, p3, 0x4
 
     const/4 v0, 0x0
