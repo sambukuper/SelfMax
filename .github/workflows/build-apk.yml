@@ -6,6 +6,13 @@ on:
     branches:
       - selfmax-v1
       - selfmax-v2
+      - main
+    tags:
+      - 'selfmax-*'
+
+# Needed so a tag build can publish its GitHub Release.
+permissions:
+  contents: write
 
 # Test-build signing password. The keystore is generated fresh inside the
 # runner on every run and never leaves it, so this signature is only good
@@ -27,11 +34,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # SelfMax V2 only: run the crypto and command unit tests on the
-      # JVM before anything is packed, so a broken cipher or a broken
-      # /smx command parser fails the build early.
-      - name: Run SelfMax crypto tests (V2 branch only)
-        if: github.ref == 'refs/heads/selfmax-v2'
+      # SelfMax V2: run the crypto and command unit tests on the JVM
+      # before anything is packed, so a broken cipher or a broken /smx
+      # command parser fails the build early. Runs wherever the V2 code
+      # lives: the selfmax-v2 branch, main, and selfmax-* release tags.
+      - name: Run SelfMax crypto tests (V2 code)
+        if: github.ref == 'refs/heads/selfmax-v2' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/selfmax-')
         run: |
           set -euo pipefail
           mkdir -p /tmp/smx-test
@@ -43,10 +51,12 @@ jobs:
           java -cp /tmp/smx-test one.me.selfmax.SelfMaxCryptoTest
           java -cp /tmp/smx-test one.me.selfmax.SelfMaxCommandTest
 
-      # SelfMax V2 only: compile the Java helper, dex it with d8 and
+      # SelfMax V2: compile the Java helper, dex it with d8 and
       # baksmali it into a fourth smali tree that apktool picks up.
-      - name: Build the SelfMax crypto helper into smali_classes4 (V2 branch only)
-        if: github.ref == 'refs/heads/selfmax-v2'
+      # Same gating as the test step: without this step a main/tag
+      # build would silently ship without the crypto helper.
+      - name: Build the SelfMax crypto helper into smali_classes4 (V2 code)
+        if: github.ref == 'refs/heads/selfmax-v2' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/selfmax-')
         run: |
           set -euo pipefail
           android_jar="$(ls -d "$ANDROID_HOME"/platforms/*/android.jar | sort -V | tail -n 1)"
@@ -111,3 +121,12 @@ jobs:
         with:
           name: SelfMax-V1-apk
           path: SelfMax-V1.apk
+
+      # Release builds: pushing a selfmax-* tag also publishes a
+      # GitHub Release for that tag with the signed APK attached, which
+      # is what the in-app updater reads (releases/latest).
+      - name: Publish the GitHub Release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/selfmax-')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: SelfMax-V1.apk
