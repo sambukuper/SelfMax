@@ -1,0 +1,76 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - selfmax-v1
+
+# Test-build signing password. The keystore is generated fresh inside the
+# runner on every run and never leaves it, so this signature is only good
+# for installing and testing the build, not for distribution.
+env:
+  SIGNING_PASSWORD: selfmax-test-build
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install apktool 2.10.0
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /usr/local/bin/apktool.jar \
+            https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+          curl -fsSL -o /usr/local/bin/apktool \
+            https://raw.githubusercontent.com/iBotPeaches/Apktool/v2.10.0/scripts/linux/apktool
+          chmod +x /usr/local/bin/apktool
+          apktool --version
+
+      - name: Build the unsigned APK with apktool
+        run: apktool b 26.34.1-1.5.3 -o SelfMax-V1-unsigned.apk
+
+      - name: Locate zipalign and apksigner
+        run: |
+          set -euo pipefail
+          build_tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          echo "BUILD_TOOLS_DIR=${build_tools}" >> "$GITHUB_ENV"
+          "${build_tools}zipalign" -h > /dev/null 2>&1 || true
+          "${build_tools}apksigner" --version
+
+      - name: Generate the ephemeral signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore selfmax.keystore \
+            -alias selfmax \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" \
+            -dname "CN=SelfMax"
+
+      - name: Align and sign the APK
+        run: |
+          set -euo pipefail
+          "$BUILD_TOOLS_DIR/zipalign" -p -f 4 SelfMax-V1-unsigned.apk SelfMax-V1-aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks selfmax.keystore \
+            --ks-key-alias selfmax \
+            --ks-pass "pass:$SIGNING_PASSWORD" \
+            --key-pass "pass:$SIGNING_PASSWORD" \
+            --out SelfMax-V1.apk \
+            SelfMax-V1-aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose SelfMax-V1.apk
+
+      - name: Upload the signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SelfMax-V1-apk
+          path: SelfMax-V1.apk
