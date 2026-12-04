@@ -1,0 +1,56 @@
+name: Build Core
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - selfmax-v3
+
+jobs:
+  test:
+    name: Host tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install the Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run cargo test
+        working-directory: selfmax-core
+        run: cargo test --release
+
+  build-android:
+    name: Build Android arm64-v8a library
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install the Rust toolchain with the Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Set up the Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27
+          add-to-path: true
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+
+      - name: Build libselfmax_core.so for arm64-v8a
+        working-directory: selfmax-core
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: cargo ndk -t arm64-v8a -o out build --release
+
+      - name: Upload the Android library
+        uses: actions/upload-artifact@v4
+        with:
+          name: selfmax-core-android
+          path: selfmax-core/out/arm64-v8a/libselfmax_core.so
