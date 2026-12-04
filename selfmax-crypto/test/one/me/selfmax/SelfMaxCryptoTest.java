@@ -103,25 +103,6 @@ public final class SelfMaxCryptoTest {
                 env != null && env[0] == 0x53 && env[1] == 0x58 && env[2] == 0x01);
         check("empty message envelope is 31 bytes", env != null && env.length == 31);
 
-        // Wire fingerprints (1.0.10 diagnosis): same bytes, same
-        // fingerprint; whitespace-only changes do not change it; a
-        // different nonce changes it; undecodable input has none.
-        String fp1 = SelfMaxCrypto.fingerprint(wire);
-        check("fingerprint is stable",
-                fp1 != null && fp1.equals(SelfMaxCrypto.fingerprint(wire)));
-        check("fingerprint ignores whitespace-only changes",
-                fp1.equals(SelfMaxCrypto.fingerprint(
-                        wire.replace(' ', '\u00A0'))));
-        check("fingerprint hash matches the fingerprint",
-                fp1.endsWith(SelfMaxCrypto.fingerprintHash(wire)));
-        String wire2 = SelfMaxCrypto.encrypt(chatA, keyA, plain);
-        check("a second envelope has a different fingerprint",
-                wire2 != null && !fp1.equals(SelfMaxCrypto.fingerprint(wire2)));
-        check("fingerprint rejects undecodable input",
-                SelfMaxCrypto.fingerprint("not a wire at all !!!") == null);
-        check("fingerprint hash rejects undecodable input",
-                SelfMaxCrypto.fingerprintHash("not a wire at all !!!") == null);
-
         System.out.println("ALL " + passed + " CHECKS PASSED");
     }
 }

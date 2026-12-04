@@ -170,7 +170,7 @@ public final class SelfMaxHooksTest {
         check("render decrypts a wire whose spaces became non-breaking spaces",
                 "hello".equals(SelfMaxHooks.onRender(
                         ctx, chatId, nbspWire, nbspWire)));
-        check("command /smx debug is consumed",
+        check("/smx debug is consumed, not a phrase",
                 SelfMaxHooks.onSend(ctx, chatId, "/smx debug") == null);
         MapContext other = new MapContext();
         SelfMaxHooks.onSend(other, 999L, "/smx another phrase");
@@ -181,68 +181,22 @@ public final class SelfMaxHooksTest {
                 SelfMaxHooks.onSend(ctx, chatId, "/smx off") == null);
         check("send after /smx off returns plaintext again",
                 "hello".equals(SelfMaxHooks.onSend(ctx, chatId, "hello")));
-        // Render diagnostics for /smx debug: a successful decrypt is
-        // recorded as ok, a plain render leaves the diagnosis alone
-        // but still counts as a render call, and a wrong-key render
-        // is recorded as wrongkey.
-        SelfMaxHooks.onSend(ctx, chatId, "/smx back on");
-        String wire2 = SelfMaxCrypto.encrypt(
-                chatId, SelfMaxStore.getKey(ctx, chatId), "hello");
-        check("fixture envelope produced after re-pairing", wire2 != null);
-        SelfMaxHooks.renderCalls = 0;
-        SelfMaxHooks.lastRenderDiag = "none";
-        check("render diag records a successful decrypt",
-                "hello".equals(SelfMaxHooks.onRender(
-                        ctx, chatId, wire2, wire2))
-                        && SelfMaxHooks.lastRenderDiag.endsWith("ok")
-                        && SelfMaxHooks.renderCalls == 1);
-        SelfMaxHooks.onRender(ctx, chatId, "plain", "plain");
-        check("plain render counts but leaves the diag alone",
-                SelfMaxHooks.lastRenderDiag.endsWith("ok")
-                        && SelfMaxHooks.renderCalls == 2);
-        SelfMaxHooks.onRender(other, 999L, wire.toString(), wire.toString());
-        check("render diag records a wrong-key render",
-                SelfMaxHooks.lastRenderDiag.endsWith("wrongkey"));
 
-        // 1.0.10 send diagnostics: sending records the wire
-        // fingerprint and a passing self-test, and rendering that
-        // exact wire is recorded against the send, while rendering an
-        // older wire is not.
-        SelfMaxHooks.lastSendDiag = "none";
-        SelfMaxHooks.lastSendFp = null;
-        SelfMaxHooks.sendWireRenderDiag = "none";
+        // 1.0.10 send/render round-trip without the removed
+        // diagnostics: sending returns a wire, rendering that wire
+        // returns the plaintext.
         MapContext diagCtx = new MapContext();
         long diagChat = 777001L;
         SelfMaxHooks.onSend(diagCtx, diagChat, "/smx diag phrase");
         CharSequence diagWire = SelfMaxHooks.onSend(diagCtx, diagChat, "diag hello");
         check("send after pairing returns a wire",
                 diagWire != null && SelfMaxCrypto.looksEncrypted(diagWire.toString()));
-        check("send diag records a passing self-test",
-                SelfMaxHooks.lastSendDiag.startsWith("h=")
-                        && SelfMaxHooks.lastSendDiag.contains("self=ok"));
-        check("send fingerprint is recorded",
-                SelfMaxHooks.lastSendFp != null
-                        && SelfMaxHooks.lastSendFp.equals(
-                                SelfMaxCrypto.fingerprint(diagWire.toString())));
-        check("sent wire not yet seen at render",
-                "none".equals(SelfMaxHooks.sendWireRenderDiag));
         check("render of the sent wire decrypts",
                 "diag hello".equals(SelfMaxHooks.onRender(
                         diagCtx, diagChat, diagWire.toString(), diagWire.toString())));
-        check("render of the sent wire is recorded as ok",
-                "ok".equals(SelfMaxHooks.sendWireRenderDiag));
-        check("render short diag carries the outcome",
-                SelfMaxHooks.lastRenderShort.startsWith("ok"));
-        check("render diag keeps the outcome last",
-                SelfMaxHooks.lastRenderDiag.endsWith("ok"));
         CharSequence diagWire2 = SelfMaxHooks.onSend(diagCtx, diagChat, "another");
         check("second send returns a wire",
                 diagWire2 != null && SelfMaxCrypto.looksEncrypted(diagWire2.toString()));
-        check("second send resets the sent-wire render record",
-                "none".equals(SelfMaxHooks.sendWireRenderDiag));
-        SelfMaxHooks.onRender(diagCtx, diagChat, diagWire.toString(), diagWire.toString());
-        check("render of the older wire does not mark the new send",
-                "none".equals(SelfMaxHooks.sendWireRenderDiag));
 
         // 1.0.11 data-layer hook: decrypts a loaded envelope, leaves
         // everything else untouched, never throws on a broken store.

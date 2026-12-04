@@ -12,15 +12,14 @@ package one.me.selfmax;
  *                        SelfMaxCrypto.encodePairing)
  *   /smx off             disable encryption for this chat, delete key
  *   /smx status          report whether encryption is on for this chat
- *   /smx debug           report the send-path chat id, whether this
- *                        chat is enabled, whether it holds a key, and
- *                        how many keys are stored in total
  *
  * Anything else is not a command: a message that merely contains
  * "/smx" in the middle, starts with "/smxfoo", or uses different case
  * ("/SMX off") is an ordinary message and is never intercepted.
- * The words "off", "status" and "debug" are reserved: they cannot be
- * used as a one-word phrase.
+ * The words "off" and "status" are reserved: they cannot be used as
+ * a one-word phrase. "debug" was a diagnostic command in 1.0.7-1.0.11
+ * and is no longer one: it shows the usage text instead, so it can
+ * never be mistaken for a phrase.
  *
  * This class is pure Java (no Android imports) so the parsing rules
  * are covered by JVM tests (SelfMaxCommandTest).
@@ -28,13 +27,13 @@ package one.me.selfmax;
 public final class SelfMaxCommand {
 
     public enum Kind {
-        NONE, SET_PHRASE, SET_PAIRING, OFF, STATUS, DEBUG, ERROR
+        NONE, SET_PHRASE, SET_PAIRING, OFF, STATUS, ERROR
     }
 
     public static final String PREFIX = "/smx";
 
     public static final String USAGE =
-            "SelfMax: usage: /smx <phrase> | /smx off | /smx status | /smx debug";
+            "SelfMax: usage: /smx <phrase> | /smx off | /smx status";
 
     public final Kind kind;
 
@@ -75,7 +74,9 @@ public final class SelfMaxCommand {
             return new SelfMaxCommand(Kind.STATUS, null, null);
         }
         if (rest.equals("debug")) {
-            return new SelfMaxCommand(Kind.DEBUG, null, null);
+            // Removed in 1.1.0: the diagnostic toasts are gone, and
+            // "debug" must stay reserved, never a one-word phrase.
+            return new SelfMaxCommand(Kind.ERROR, null, USAGE);
         }
         if (rest.startsWith(SelfMaxCrypto.PAIRING_PREFIX)) {
             return new SelfMaxCommand(Kind.SET_PAIRING, rest, null);
