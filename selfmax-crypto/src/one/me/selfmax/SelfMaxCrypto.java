@@ -178,6 +178,14 @@ public final class SelfMaxCrypto {
             if (Character.isWhitespace(c)) {
                 continue;
             }
+            // The message pipeline can turn the decorative spaces of
+            // the wire form into non-breaking spaces (U+00A0) or
+            // zero-width spaces (U+200B), neither of which
+            // Character.isWhitespace accepts. Both carry no signal,
+            // so they are skipped like any other whitespace.
+            if (c == '\u00A0' || c == '\u200B') {
+                continue;
+            }
             int idx = ALPHABET.indexOf(Character.toLowerCase(c));
             if (idx < 0) {
                 return null;

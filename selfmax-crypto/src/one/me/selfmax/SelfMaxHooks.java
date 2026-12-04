@@ -62,6 +62,12 @@ public final class SelfMaxHooks {
                             ? "SelfMax: encryption is ON for this chat"
                             : "SelfMax: encryption is OFF for this chat");
                     break;
+                case DEBUG:
+                    toast(ctx, "SelfMax debug: chat=" + chatId
+                            + " enabled=" + SelfMaxStore.isEnabled(ctx, chatId)
+                            + " key=" + SelfMaxStore.hasKey(ctx, chatId)
+                            + " keys=" + SelfMaxStore.getAllKeys(ctx).size());
+                    break;
                 default:
                     toast(ctx, cmd.error != null ? cmd.error : SelfMaxCommand.USAGE);
                     break;
@@ -127,8 +133,15 @@ public final class SelfMaxHooks {
      * Render hook. rawText is the message text as stored (Lk5b;->g),
      * display is the CharSequence the loader was about to show.
      * Returns decrypted text for paired chats, a wrong-key placeholder
-     * when the envelope is ours but the key does not match, and the
+     * when the envelope is ours but no held key opens it, and the
      * untouched display in every other case.
+     *
+     * The wire text is taken from rawText when it looks like an
+     * envelope, and otherwise from the display text: the two can
+     * disagree for a just-sent message (the stored text may still be
+     * the original plaintext while the row already shows the
+     * ciphertext that was sent), and showing the ciphertext in that
+     * case is exactly the bug this fallback closes.
      */
     public static CharSequence onRender(Context ctx, long chatId,
                                         String rawText, CharSequence display) {
@@ -137,16 +150,23 @@ public final class SelfMaxHooks {
         // returns the display text untouched, exactly as the unpatched
         // app would show it.
         try {
-            if (ctx == null || rawText == null) {
+            if (ctx == null) {
                 return display;
             }
-            if (!SelfMaxCrypto.looksEncrypted(rawText)) {
+            String wire = null;
+            if (rawText != null && SelfMaxCrypto.looksEncrypted(rawText)) {
+                wire = rawText;
+            } else if (display != null
+                    && SelfMaxCrypto.looksEncrypted(display.toString())) {
+                wire = display.toString();
+            }
+            if (wire == null) {
                 return display;
             }
             if (SelfMaxStore.isEnabled(ctx, chatId)) {
                 byte[] key = SelfMaxStore.getKey(ctx, chatId);
                 if (key != null) {
-                    String plain = SelfMaxCrypto.decrypt(chatId, key, rawText);
+                    String plain = SelfMaxCrypto.decrypt(chatId, key, wire);
                     if (plain != null) {
                         return plain;
                     }
@@ -158,16 +178,23 @@ public final class SelfMaxHooks {
             // Chat model, the render path from the message row). Try
             // every held key, each with its own stored id feeding the
             // salt/AAD, so a match is still an exact cryptographic
-            // match, never a guess.
+            // match, never a guess. Each key is also tried with the
+            // message's chat id as AAD, which covers the case where
+            // the message was encrypted under the render chat id
+            // while the key was paired under a different id.
             java.util.Map<Long, byte[]> all = SelfMaxStore.getAllKeys(ctx);
             for (java.util.Map.Entry<Long, byte[]> e : all.entrySet()) {
-                if (e.getKey() == chatId) {
-                    continue;
-                }
                 String plain = SelfMaxCrypto.decrypt(
-                        e.getKey(), e.getValue(), rawText);
+                        e.getKey(), e.getValue(), wire);
                 if (plain != null) {
                     return plain;
+                }
+                if (e.getKey() != chatId) {
+                    plain = SelfMaxCrypto.decrypt(
+                            chatId, e.getValue(), wire);
+                    if (plain != null) {
+                        return plain;
+                    }
                 }
             }
             if (!all.isEmpty()) {

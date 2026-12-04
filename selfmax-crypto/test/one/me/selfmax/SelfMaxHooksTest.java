@@ -145,6 +145,33 @@ public final class SelfMaxHooksTest {
         check("render decrypts even when the message carries a different chat id",
                 "hello".equals(SelfMaxHooks.onRender(
                         ctx, chatId + 777, wire.toString(), wire.toString())));
+        // The reported 1.0.5 bug: for a just-sent message the stored
+        // text can still be the original plaintext while the row
+        // already shows the ciphertext that was sent. The render hook
+        // must decrypt the display text in that case, not show the wire.
+        check("render decrypts the display text when the stored text is plaintext",
+                "hello".equals(SelfMaxHooks.onRender(
+                        ctx, chatId, "hello", wire.toString())));
+        check("render decrypts the display text when the stored text is null",
+                "hello".equals(SelfMaxHooks.onRender(
+                        ctx, chatId, null, wire.toString())));
+        // Cross-id case: the key was paired under one id, the message
+        // was encrypted under another (the render chat id). The stored
+        // key tried with the render id as AAD must still open it.
+        byte[] keyA = SelfMaxStore.getKey(ctx, chatId);
+        String wireB = SelfMaxCrypto.encrypt(chatId + 777, keyA, "cross");
+        check("fixture cross-id envelope produced", wireB != null);
+        check("render decrypts a cross-id envelope via the stored key",
+                "cross".equals(SelfMaxHooks.onRender(
+                        ctx, chatId + 777, wireB, wireB)));
+        // The message pipeline can turn the wire's decorative spaces
+        // into non-breaking spaces; decoding must tolerate that.
+        String nbspWire = wire.toString().replace(' ', '\u00A0');
+        check("render decrypts a wire whose spaces became non-breaking spaces",
+                "hello".equals(SelfMaxHooks.onRender(
+                        ctx, chatId, nbspWire, nbspWire)));
+        check("command /smx debug is consumed",
+                SelfMaxHooks.onSend(ctx, chatId, "/smx debug") == null);
         MapContext other = new MapContext();
         SelfMaxHooks.onSend(other, 999L, "/smx another phrase");
         check("render with only a wrong key held shows the placeholder",
