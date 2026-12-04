@@ -192,6 +192,71 @@ public final class SelfMaxHooks {
     }
 
     /**
+     * Tries to open a wire with the held keys: the chat's own key
+     * first (only when encryption is on for the chat), then every held
+     * key, each with its own stored id feeding the salt/AAD, and each
+     * also tried with this chat id as AAD, so a match is still an
+     * exact cryptographic match, never a guess. This covers the case
+     * where the chat id a loaded message carries is not the id the
+     * send path paired the chat under. Returns the plaintext, or null
+     * when no held key opens the wire. Never throws.
+     */
+    private static String tryDecrypt(Context ctx, long chatId, String wire) {
+        try {
+            if (SelfMaxStore.isEnabled(ctx, chatId)) {
+                byte[] key = SelfMaxStore.getKey(ctx, chatId);
+                if (key != null) {
+                    String plain = SelfMaxCrypto.decrypt(chatId, key, wire);
+                    if (plain != null) {
+                        return plain;
+                    }
+                }
+            }
+            java.util.Map<Long, byte[]> all = SelfMaxStore.getAllKeys(ctx);
+            for (java.util.Map.Entry<Long, byte[]> e : all.entrySet()) {
+                String plain = SelfMaxCrypto.decrypt(
+                        e.getKey(), e.getValue(), wire);
+                if (plain != null) {
+                    return plain;
+                }
+                if (e.getKey() != chatId) {
+                    plain = SelfMaxCrypto.decrypt(
+                            chatId, e.getValue(), wire);
+                    if (plain != null) {
+                        return plain;
+                    }
+                }
+            }
+            return null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * Data-layer hook, called from the Lk5b constructor: returns the
+     * decrypted text when the loaded message is one of ours and a held
+     * key opens it, and the original text in every other case. The
+     * stored row keeps the ciphertext; only the in-memory object is
+     * decrypted, so every display path (bubbles, previews, quotes)
+     * sees plaintext. Never throws.
+     */
+    public static String onMessageLoaded(Context ctx, long chatId, String text) {
+        try {
+            if (ctx == null || text == null) {
+                return text;
+            }
+            if (!SelfMaxCrypto.looksEncrypted(text)) {
+                return text;
+            }
+            String plain = tryDecrypt(ctx, chatId, text);
+            return plain != null ? plain : text;
+        } catch (Throwable t) {
+            return text;
+        }
+    }
+
+    /**
      * Render hook. rawText is the message text as stored (Lk5b;->g),
      * display is the CharSequence the loader was about to show.
      * Returns decrypted text for paired chats, a wrong-key placeholder
@@ -230,44 +295,12 @@ public final class SelfMaxHooks {
                 return display;
             }
             String fp = SelfMaxCrypto.fingerprint(wire);
-            if (SelfMaxStore.isEnabled(ctx, chatId)) {
-                byte[] key = SelfMaxStore.getKey(ctx, chatId);
-                if (key != null) {
-                    String plain = SelfMaxCrypto.decrypt(chatId, key, wire);
-                    if (plain != null) {
-                        recordRender(chatId, rawEnc, dispEnc, fp, "ok");
-                        return plain;
-                    }
-                }
+            String plain = tryDecrypt(ctx, chatId, wire);
+            if (plain != null) {
+                recordRender(chatId, rawEnc, dispEnc, fp, "ok");
+                return plain;
             }
-            // Fallback: the chat id a loaded message carries is not
-            // guaranteed to be the id the send path paired this chat
-            // under (the send path takes the id from the chat screen's
-            // Chat model, the render path from the message row). Try
-            // every held key, each with its own stored id feeding the
-            // salt/AAD, so a match is still an exact cryptographic
-            // match, never a guess. Each key is also tried with the
-            // message's chat id as AAD, which covers the case where
-            // the message was encrypted under the render chat id
-            // while the key was paired under a different id.
-            java.util.Map<Long, byte[]> all = SelfMaxStore.getAllKeys(ctx);
-            for (java.util.Map.Entry<Long, byte[]> e : all.entrySet()) {
-                String plain = SelfMaxCrypto.decrypt(
-                        e.getKey(), e.getValue(), wire);
-                if (plain != null) {
-                    recordRender(chatId, rawEnc, dispEnc, fp, "ok");
-                    return plain;
-                }
-                if (e.getKey() != chatId) {
-                    plain = SelfMaxCrypto.decrypt(
-                            chatId, e.getValue(), wire);
-                    if (plain != null) {
-                        recordRender(chatId, rawEnc, dispEnc, fp, "ok");
-                        return plain;
-                    }
-                }
-            }
-            if (!all.isEmpty()) {
+            if (!SelfMaxStore.getAllKeys(ctx).isEmpty()) {
                 recordRender(chatId, rawEnc, dispEnc, fp, "wrongkey");
                 return WRONG_KEY_PLACEHOLDER;
             }

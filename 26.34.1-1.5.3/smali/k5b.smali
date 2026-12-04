@@ -217,6 +217,42 @@
     :goto_0
     iput-object p1, p0, Lk5b;->H:Lst5;
 
+    # SelfMax V2 data-layer hook (1.0.11): decrypt the message text
+    # when the message object is built, so every display path
+    # (bubbles, previews, quotes) sees plaintext. The stored row
+    # keeps the ciphertext; only the in-memory object is decrypted.
+    # Chat id is Lk5b.h (p5), text is Lk5b.g (p15). p1-p4 are dead
+    # at this point (p1 was the constructor's scratch register) and
+    # form the call's argument block. The whole hook is wrapped in a
+    # catch-all: any failure leaves the text untouched, so this hook
+    # can never break message loading.
+    :try_start_smxload
+    sget-object p1, Lru/ok/android/commons/app/ApplicationProvider;->a:Landroid/app/Application;
+
+    if-eqz p1, :selfmax_load_skip
+
+    iget-wide p2, p0, Lk5b;->h:J
+
+    iget-object p4, p0, Lk5b;->g:Ljava/lang/String;
+
+    if-eqz p4, :selfmax_load_skip
+
+    invoke-static/range {p1 .. p4}, Lone/me/selfmax/SelfMaxHooks;->onMessageLoaded(Landroid/content/Context;JLjava/lang/String;)Ljava/lang/String;
+
+    move-result-object p1
+
+    if-eqz p1, :selfmax_load_skip
+
+    iput-object p1, p0, Lk5b;->g:Ljava/lang/String;
+    :try_end_smxload
+    .catchall {:try_start_smxload .. :try_end_smxload} :selfmax_load_catch
+
+    goto :selfmax_load_skip
+
+    :selfmax_load_catch
+    move-exception p1
+
+    :selfmax_load_skip
     return-void
 .end method
 

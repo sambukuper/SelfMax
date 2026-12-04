@@ -244,6 +244,30 @@ public final class SelfMaxHooksTest {
         check("render of the older wire does not mark the new send",
                 "none".equals(SelfMaxHooks.sendWireRenderDiag));
 
+        // 1.0.11 data-layer hook: decrypts a loaded envelope, leaves
+        // everything else untouched, never throws on a broken store.
+        MapContext loadCtx = new MapContext();
+        long loadChat = 777002L;
+        SelfMaxHooks.onSend(loadCtx, loadChat, "/smx load phrase");
+        CharSequence loadWire = SelfMaxHooks.onSend(loadCtx, loadChat, "loaded hello");
+        check("load fixture wire produced",
+                loadWire != null && SelfMaxCrypto.looksEncrypted(loadWire.toString()));
+        check("onMessageLoaded decrypts a loaded envelope",
+                "loaded hello".equals(SelfMaxHooks.onMessageLoaded(
+                        loadCtx, loadChat, loadWire.toString())));
+        check("onMessageLoaded leaves plain text alone",
+                "plain".equals(SelfMaxHooks.onMessageLoaded(loadCtx, loadChat, "plain")));
+        check("onMessageLoaded leaves a wrong-key wire alone",
+                loadWire.toString().equals(SelfMaxHooks.onMessageLoaded(
+                        other, 999L, loadWire.toString())));
+        check("onMessageLoaded tolerates a null context",
+                "plain".equals(SelfMaxHooks.onMessageLoaded(null, loadChat, "plain")));
+        check("onMessageLoaded tolerates a broken store",
+                loadWire.toString().equals(SelfMaxHooks.onMessageLoaded(
+                        broken, loadChat, loadWire.toString())));
+        check("onMessageLoaded tolerates null text",
+                SelfMaxHooks.onMessageLoaded(loadCtx, loadChat, null) == null);
+
         System.out.println("SelfMaxHooksTest: " + passed + " checks passed");
     }
 }
