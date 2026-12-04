@@ -3786,6 +3786,8 @@
 
     invoke-super {p0}, Ll8;->onResume()V
 
+    invoke-static {p0}, Lselfmax/Updater;->check(Landroid/app/Activity;)V
+
     iget-object v0, p0, Lone/me/android/MainActivity;->A:Losc;
 
     invoke-virtual {v0}, Lyh4;->getAccessor()Lx5;
