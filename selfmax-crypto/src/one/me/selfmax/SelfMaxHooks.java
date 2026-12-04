@@ -23,7 +23,7 @@ public final class SelfMaxHooks {
     private static void toast(Context ctx, String message) {
         try {
             Toast.makeText(ctx, message, Toast.LENGTH_LONG).show();
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
             // Feedback is best-effort; the action itself already happened
             // (or was refused) and the send stays blocked either way.
         }
@@ -66,7 +66,7 @@ public final class SelfMaxHooks {
                     toast(ctx, cmd.error != null ? cmd.error : SelfMaxCommand.USAGE);
                     break;
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             toast(ctx, "SelfMax: command failed, nothing sent");
         }
     }
@@ -86,24 +86,41 @@ public final class SelfMaxHooks {
         if (text == null || ctx == null) {
             return text;
         }
-        SelfMaxCommand cmd = SelfMaxCommand.parse(text);
+        SelfMaxCommand cmd;
+        try {
+            cmd = SelfMaxCommand.parse(text);
+        } catch (Throwable t) {
+            // Parsing must never break or leak: a text that looks like
+            // a command but failed to parse is consumed, anything else
+            // is sent as-is.
+            return text.toString().trim().startsWith("/smx") ? null : text;
+        }
         if (cmd.kind != SelfMaxCommand.Kind.NONE) {
             handleCommand(ctx, chatId, cmd);
             return null;
         }
-        if (!SelfMaxStore.isEnabled(ctx, chatId)) {
+        try {
+            if (!SelfMaxStore.isEnabled(ctx, chatId)) {
+                return text;
+            }
+            byte[] key = SelfMaxStore.getKey(ctx, chatId);
+            if (key == null) {
+                return text;
+            }
+            String wire = SelfMaxCrypto.encrypt(chatId, key, text.toString());
+            if (wire == null) {
+                toast(ctx, "SelfMax: message too long for encryption, not sent");
+                return null;
+            }
+            return wire;
+        } catch (Throwable t) {
+            // The store already fails to "off / no key" on its own
+            // errors, so a throwable here is unexpected. Never crash
+            // the send path because of the helper: fall back to the
+            // original text. (Encryption itself fails closed inside
+            // SelfMaxCrypto.encrypt, which returns null, handled above.)
             return text;
         }
-        byte[] key = SelfMaxStore.getKey(ctx, chatId);
-        if (key == null) {
-            return text;
-        }
-        String wire = SelfMaxCrypto.encrypt(chatId, key, text.toString());
-        if (wire == null) {
-            toast(ctx, "SelfMax: message too long for encryption, not sent");
-            return null;
-        }
-        return wire;
     }
 
     /**
@@ -115,23 +132,31 @@ public final class SelfMaxHooks {
      */
     public static CharSequence onRender(Context ctx, long chatId,
                                         String rawText, CharSequence display) {
-        if (ctx == null || rawText == null) {
+        // This entry sits on the message-list rendering path: it must
+        // NEVER throw, not even an Error. Any failure anywhere inside
+        // returns the display text untouched, exactly as the unpatched
+        // app would show it.
+        try {
+            if (ctx == null || rawText == null) {
+                return display;
+            }
+            if (!SelfMaxCrypto.looksEncrypted(rawText)) {
+                return display;
+            }
+            if (!SelfMaxStore.isEnabled(ctx, chatId)) {
+                return display;
+            }
+            byte[] key = SelfMaxStore.getKey(ctx, chatId);
+            if (key == null) {
+                return display;
+            }
+            String plain = SelfMaxCrypto.decrypt(chatId, key, rawText);
+            if (plain == null) {
+                return WRONG_KEY_PLACEHOLDER;
+            }
+            return plain;
+        } catch (Throwable t) {
             return display;
         }
-        if (!SelfMaxCrypto.looksEncrypted(rawText)) {
-            return display;
-        }
-        if (!SelfMaxStore.isEnabled(ctx, chatId)) {
-            return display;
-        }
-        byte[] key = SelfMaxStore.getKey(ctx, chatId);
-        if (key == null) {
-            return display;
-        }
-        String plain = SelfMaxCrypto.decrypt(chatId, key, rawText);
-        if (plain == null) {
-            return WRONG_KEY_PLACEHOLDER;
-        }
-        return plain;
     }
 }

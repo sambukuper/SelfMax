@@ -46,10 +46,18 @@ jobs:
           javac -encoding UTF-8 -d /tmp/smx-test \
             selfmax-crypto/src/one/me/selfmax/SelfMaxCrypto.java \
             selfmax-crypto/src/one/me/selfmax/SelfMaxCommand.java \
+            selfmax-crypto/src/one/me/selfmax/SelfMaxStore.java \
+            selfmax-crypto/src/one/me/selfmax/SelfMaxHooks.java \
+            selfmax-crypto/test/stubs/android/content/Context.java \
+            selfmax-crypto/test/stubs/android/content/SharedPreferences.java \
+            selfmax-crypto/test/stubs/android/util/Base64.java \
+            selfmax-crypto/test/stubs/android/widget/Toast.java \
             selfmax-crypto/test/one/me/selfmax/SelfMaxCryptoTest.java \
-            selfmax-crypto/test/one/me/selfmax/SelfMaxCommandTest.java
+            selfmax-crypto/test/one/me/selfmax/SelfMaxCommandTest.java \
+            selfmax-crypto/test/one/me/selfmax/SelfMaxHooksTest.java
           java -cp /tmp/smx-test one.me.selfmax.SelfMaxCryptoTest
           java -cp /tmp/smx-test one.me.selfmax.SelfMaxCommandTest
+          java -cp /tmp/smx-test one.me.selfmax.SelfMaxHooksTest
 
       # SelfMax V2: compile the Java helper, dex it with d8 and
       # baksmali it into a fourth smali tree that apktool picks up.

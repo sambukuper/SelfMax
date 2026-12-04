@@ -1,0 +1,147 @@
+package one.me.selfmax;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Plain JVM test runner for SelfMaxHooks and SelfMaxStore, compiled
+ * against the minimal Android stubs in test/stubs:
+ *   javac -d out $(find src test -name '*.java')
+ *   java -cp out one.me.selfmax.SelfMaxHooksTest
+ * Exits non-zero on the first failed check.
+ *
+ * The point of this suite is the fail-safe contract of the two smali
+ * hook entries: whatever the store does (including throwing), the
+ * render entry returns the display text unchanged and the send entry
+ * returns the original text, so the helper can never break the host
+ * app's message paths.
+ */
+public final class SelfMaxHooksTest {
+
+    private static int passed = 0;
+
+    private static void check(String name, boolean cond) {
+        if (!cond) {
+            System.out.println("FAIL: " + name);
+            System.exit(1);
+        }
+        passed++;
+        System.out.println("PASS: " + name);
+    }
+
+    /** A Context whose SharedPreferences access always blows up. */
+    private static final class ThrowingContext extends Context {
+        @Override
+        public SharedPreferences getSharedPreferences(String name, int mode) {
+            throw new RuntimeException("simulated storage failure");
+        }
+    }
+
+    /** In-memory SharedPreferences backed by a plain map. */
+    private static final class MapPrefs implements SharedPreferences {
+
+        final Map<String, Object> map = new HashMap<String, Object>();
+
+        @Override
+        public boolean getBoolean(String key, boolean defValue) {
+            Object v = map.get(key);
+            return v instanceof Boolean ? (Boolean) v : defValue;
+        }
+
+        @Override
+        public String getString(String key, String defValue) {
+            Object v = map.get(key);
+            return v instanceof String ? (String) v : defValue;
+        }
+
+        @Override
+        public Editor edit() {
+            return new Editor() {
+                @Override
+                public Editor putBoolean(String key, boolean value) {
+                    map.put(key, value);
+                    return this;
+                }
+
+                @Override
+                public Editor putString(String key, String value) {
+                    map.put(key, value);
+                    return this;
+                }
+
+                @Override
+                public Editor remove(String key) {
+                    map.remove(key);
+                    return this;
+                }
+
+                @Override
+                public void apply() {
+                }
+
+                @Override
+                public boolean commit() {
+                    return true;
+                }
+            };
+        }
+    }
+
+    /** A Context serving one shared in-memory prefs file. */
+    private static final class MapContext extends Context {
+
+        final MapPrefs prefs = new MapPrefs();
+
+        @Override
+        public SharedPreferences getSharedPreferences(String name, int mode) {
+            return prefs;
+        }
+    }
+
+    public static void main(String[] args) {
+        long chatId = 424242L;
+        Context broken = new ThrowingContext();
+        Context empty = new MapContext();
+
+        byte[] key = SelfMaxCrypto.deriveKey("test phrase", chatId);
+        String envelope = SelfMaxCrypto.encrypt(chatId, key, "secret text");
+        check("fixture envelope produced", envelope != null);
+
+        // Render path with a broken store: display must survive.
+        check("render: plain text, broken store, display unchanged",
+                "hello".equals(SelfMaxHooks.onRender(broken, chatId, "hello", "hello")));
+        check("render: envelope, broken store, display unchanged",
+                "shown".equals(SelfMaxHooks.onRender(broken, chatId, envelope, "shown")));
+        check("render: envelope, no key stored, display unchanged",
+                "shown".equals(SelfMaxHooks.onRender(empty, chatId, envelope, "shown")));
+
+        // Send path with a broken store: original text must survive,
+        // and a command must still be consumed rather than sent.
+        check("send: plain text, broken store, text unchanged",
+                "hello".equals(SelfMaxHooks.onSend(broken, chatId, "hello")));
+        check("send: /smx status, broken store, consumed",
+                SelfMaxHooks.onSend(broken, chatId, "/smx status") == null);
+
+        // Full round trip through commands on a working store.
+        MapContext ctx = new MapContext();
+        check("command /smx <phrase> is consumed",
+                SelfMaxHooks.onSend(ctx, chatId, "/smx test phrase") == null);
+        check("chat is enabled after pairing command",
+                SelfMaxStore.isEnabled(ctx, chatId) && SelfMaxStore.hasKey(ctx, chatId));
+        CharSequence wire = SelfMaxHooks.onSend(ctx, chatId, "hello");
+        check("send after pairing returns ciphertext, not plaintext",
+                wire != null && !"hello".contentEquals(wire)
+                        && SelfMaxCrypto.looksEncrypted(wire.toString()));
+        check("render decrypts the wire text back",
+                "hello".equals(SelfMaxHooks.onRender(
+                        ctx, chatId, wire.toString(), wire.toString())));
+        check("command /smx off is consumed",
+                SelfMaxHooks.onSend(ctx, chatId, "/smx off") == null);
+        check("send after /smx off returns plaintext again",
+                "hello".equals(SelfMaxHooks.onSend(ctx, chatId, "hello")));
+
+        System.out.println("SelfMaxHooksTest: " + passed + " checks passed");
+    }
+}

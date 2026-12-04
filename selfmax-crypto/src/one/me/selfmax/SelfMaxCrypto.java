@@ -241,7 +241,7 @@ public final class SelfMaxCrypto {
                 return null;
             }
             return wire;
-        } catch (Exception e) {
+        } catch (Throwable t) {
             return null;
         }
     }
@@ -264,7 +264,7 @@ public final class SelfMaxCrypto {
                     new GCMParameterSpec(TAG_BITS, nonce));
             cipher.updateAAD(aadFor(chatId));
             return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
-        } catch (Exception e) {
+        } catch (Throwable t) {
             return null;
         }
     }

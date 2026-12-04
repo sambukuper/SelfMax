@@ -691,9 +691,13 @@
     # for paired chats. Chat id and raw text come from the message
     # itself (Lk5b.h and Lk5b.g). When encryption is off, the helper
     # returns the display text unchanged.
-    iget-object v0, v5, Lhtc;->o:Lxaa;
-
-    invoke-virtual {v0}, Lxaa;->b()Lk5b;
+    # SelfMax fix (selfmax-2): in this branch v1 holds the Lxaa itself
+    # and v5 does NOT hold this (it was reused as an int), so the message
+    # is fetched from v1. The whole hook is wrapped in a catch-all: any
+    # failure lands on the skip label with v20 untouched, so this hook
+    # can never break message rendering.
+    :try_start_smx1
+    invoke-virtual {v1}, Lxaa;->b()Lk5b;
 
     move-result-object v0
 
@@ -722,6 +726,13 @@
     move-result-object v0
 
     move-object/from16 v20, v0
+    :try_end_smx1
+    .catchall {:try_start_smx1 .. :try_end_smx1} :selfmax_render_catch_1
+
+    goto :selfmax_render_skip_1
+
+    :selfmax_render_catch_1
+    move-exception v0
 
     :selfmax_render_skip_1
     invoke-direct/range {v13 .. v49}, Lone/me/messages/list/loader/MessageModel;-><init>(JJJLjava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/String;Lzqk;ZZLx60;ZZLq9b;Lt7b;Ljava/lang/CharSequence;Lf8b;Lljl;ILst5;Ljava/lang/String;ZLjava/lang/Integer;ZLy8b;JZZLp5b;Le8b;III)V
@@ -1012,9 +1023,13 @@
     move-wide/from16 v18, v5
 
     # SelfMax V2 render hook (site 2): same as site 1, display text in v20.
-    iget-object v0, v5, Lhtc;->o:Lxaa;
-
-    invoke-virtual {v0}, Lxaa;->b()Lk5b;
+    # SelfMax fix (selfmax-2): in this branch v1 holds the Lxaa itself
+    # and v5 does NOT hold this (it was reused as a long from Lk5b.c),
+    # so the message is fetched from v1. The whole hook is wrapped in
+    # a catch-all: any failure lands on the skip label with v20
+    # untouched, so this hook can never break message rendering.
+    :try_start_smx2
+    invoke-virtual {v1}, Lxaa;->b()Lk5b;
 
     move-result-object v0
 
@@ -1043,6 +1058,13 @@
     move-result-object v0
 
     move-object/from16 v20, v0
+    :try_end_smx2
+    .catchall {:try_start_smx2 .. :try_end_smx2} :selfmax_render_catch_2
+
+    goto :selfmax_render_skip_2
+
+    :selfmax_render_catch_2
+    move-exception v0
 
     :selfmax_render_skip_2
     invoke-direct/range {v13 .. v49}, Lone/me/messages/list/loader/MessageModel;-><init>(JJJLjava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/String;Lzqk;ZZLx60;ZZLq9b;Lt7b;Ljava/lang/CharSequence;Lf8b;Lljl;ILst5;Ljava/lang/String;ZLjava/lang/Integer;ZLy8b;JZZLp5b;Le8b;III)V
@@ -3421,6 +3443,11 @@
     move-object/from16 v34, v13
 
     # SelfMax V2 render hook (site 3): same as site 1, display text in v28.
+    # In this branch v5 does hold this, so the Lxaa is fetched from it
+    # as in the original code. The whole hook is wrapped in a catch-all
+    # (selfmax-2 hardening): any failure lands on the skip label with
+    # v28 untouched, so this hook can never break message rendering.
+    :try_start_smx3
     iget-object v0, v5, Lhtc;->o:Lxaa;
 
     invoke-virtual {v0}, Lxaa;->b()Lk5b;
@@ -3452,6 +3479,13 @@
     move-result-object v0
 
     move-object/from16 v28, v0
+    :try_end_smx3
+    .catchall {:try_start_smx3 .. :try_end_smx3} :selfmax_render_catch_3
+
+    goto :selfmax_render_skip_3
+
+    :selfmax_render_catch_3
+    move-exception v0
 
     :selfmax_render_skip_3
     invoke-direct/range {v21 .. v57}, Lone/me/messages/list/loader/MessageModel;-><init>(JJJLjava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/String;Lzqk;ZZLx60;ZZLq9b;Lt7b;Ljava/lang/CharSequence;Lf8b;Lljl;ILst5;Ljava/lang/String;ZLjava/lang/Integer;ZLy8b;JZZLp5b;Le8b;III)V

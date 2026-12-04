@@ -9,7 +9,7 @@
 # "selfmax-<number>" (a plain "v<number>" tag is also accepted). To bump the
 # version for a new release, change this one constant and tag the GitHub
 # release "selfmax-<new number>" with the built APK attached as an asset.
-.field public static final CURRENT_BUILD:I = 0x1
+.field public static final CURRENT_BUILD:I = 0x2
 
 .field private static started:Z
 

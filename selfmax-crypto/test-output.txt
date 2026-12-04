@@ -1,4 +1,4 @@
-== SelfMaxCryptoTest ==
+SelfMaxCryptoTest:
 PASS: deriveKey returns 32 bytes
 PASS: phrase normalization gives same key
 PASS: chat-bound salt gives different key per chat
@@ -24,7 +24,7 @@ PASS: envelope header is 53 58 01
 PASS: empty message envelope is 31 bytes
 ALL 23 CHECKS PASSED
 
-== SelfMaxCommandTest ==
+SelfMaxCommandTest:
 PASS: plain text is not a command
 PASS: null is not a command
 PASS: empty text is not a command
@@ -49,3 +49,18 @@ PASS: /smx off is OFF, not a phrase
 PASS: /smx status is STATUS, not a phrase
 PASS: a phrase starting with off is still a phrase
 ALL 23 CHECKS PASSED
+
+SelfMaxHooksTest:
+PASS: fixture envelope produced
+PASS: render: plain text, broken store, display unchanged
+PASS: render: envelope, broken store, display unchanged
+PASS: render: envelope, no key stored, display unchanged
+PASS: send: plain text, broken store, text unchanged
+PASS: send: /smx status, broken store, consumed
+PASS: command /smx <phrase> is consumed
+PASS: chat is enabled after pairing command
+PASS: send after pairing returns ciphertext, not plaintext
+PASS: render decrypts the wire text back
+PASS: command /smx off is consumed
+PASS: send after /smx off returns plaintext again
+SelfMaxHooksTest: 12 checks passed
