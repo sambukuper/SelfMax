@@ -68,6 +68,14 @@
 
     invoke-static {p1}, Limg;->E(Ljava/lang/Object;)V
 
+    # SelfMax V1: Google Advertising ID fetch disabled. Returning null
+    # here is an outcome the original code already handles (it returns
+    # null on Play Services errors and when limit-ad-tracking is on),
+    # so callers see "no ad id" and the real GAID is never read.
+    const/4 p0, 0x0
+
+    return-object p0
+
     :try_start_0
     iget-object p0, p0, Lb78;->a:Landroid/content/Context;
 

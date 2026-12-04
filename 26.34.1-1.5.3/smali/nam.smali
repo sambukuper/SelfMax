@@ -33,6 +33,13 @@
 .method public static a(Landroid/app/Application;)Lc1g;
     .locals 4
 
+    # SelfMax V1: Huawei OAID fetch disabled. Returning null here is
+    # the same result the original code returns on any failure to read
+    # the OAID, so callers see "no ad id" and the real OAID is never read.
+    const/4 v0, 0x0
+
+    return-object v0
+
     const-string v0, "HuaweiAdInfoDataProvider: oaid tracking enabled: "
 
     const-string v1, "HuaweiAdInfoDataProvider: oaid: "

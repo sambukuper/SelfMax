@@ -69,9 +69,6 @@
             <action android:name="com.vk.push.HOST_SERVICE"/>
         </intent>
         <intent>
-            <action android:name="com.vk.push.GET_DEVICE_ID"/>
-        </intent>
-        <intent>
             <action android:name="ru.rustore.sdk.pushclient.MESSAGING_EVENT"/>
         </intent>
         <package android:name="com.google.android.apps.maps"/>
@@ -313,7 +310,7 @@
             </intent-filter>
         </service>
         <meta-data android:name="com.vk.push.pushsdk.process_name" android:value="ru.oneme.app"/>
-        <provider android:authorities="ru.oneme.app.VkpnsDeviceIdContentProvider" android:exported="true" android:name="com.vk.push.core.deviceid.contentprovider.VkpnsDeviceIdContentProvider">
+        <provider android:authorities="ru.oneme.app.VkpnsDeviceIdContentProvider" android:enabled="false" android:exported="false" android:name="com.vk.push.core.deviceid.contentprovider.VkpnsDeviceIdContentProvider">
             <intent-filter>
                 <action android:name="com.vk.push.GET_DEVICE_ID"/>
             </intent-filter>
@@ -333,17 +330,16 @@
         <service android:exported="false" android:name="androidx.work.multiprocess.RemoteWorkManagerService"/>
         <service android:directBootAware="true" android:exported="false" android:name="androidx.room.MultiInstanceInvalidationService"/>
         <service android:exported="false" android:name="one.video.calls.sdk.upload.FileUploadService" android:permission="android.permission.BIND_JOB_SERVICE"/>
-        <service android:exported="false" android:name="ru.ok.android.externcalls.analytics.internal.upload.UploadService" android:permission="android.permission.BIND_JOB_SERVICE">
+        <service android:enabled="false" android:exported="false" android:name="ru.ok.android.externcalls.analytics.internal.upload.UploadService" android:permission="android.permission.BIND_JOB_SERVICE">
             <intent-filter>
                 <action android:name="ru.ok.android.onelog.action.UPLOAD"/>
             </intent-filter>
         </service>
-        <service android:exported="false" android:name="ru.ok.android.onelog.UploadService" android:permission="android.permission.BIND_JOB_SERVICE">
+        <service android:enabled="false" android:exported="false" android:name="ru.ok.android.onelog.UploadService" android:permission="android.permission.BIND_JOB_SERVICE">
             <intent-filter>
                 <action android:name="ru.ok.android.onelog.action.UPLOAD"/>
             </intent-filter>
         </service>
-        <service android:exported="false" android:label="SendMetricsEventJobService" android:name="ru.rustore.sdk.metrics.internal.presentation.SendMetricsEventJobService" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:directBootAware="false" android:enabled="true" android:exported="true" android:name="androidx.profileinstaller.ProfileInstallReceiver" android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE"/>

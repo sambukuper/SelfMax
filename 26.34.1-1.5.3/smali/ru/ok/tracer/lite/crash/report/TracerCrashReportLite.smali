@@ -379,6 +379,15 @@
 .method private final reportException(Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/String;)V
     .locals 7
 
+    # SelfMax V1: AppTracer exception reporting disabled. This private
+    # method is the single choke point for every non-fatal crash/perf
+    # report (its only caller is report(Lm7h, Throwable, String) in this
+    # class); returning immediately keeps the object, its construction
+    # and all callers intact, and nothing is queued for upload to
+    # sdk-api.apptracer.ru. The fatal-crash overload
+    # report(Throwable, String) is already an empty no-op upstream.
+    return-void
+
     iget-boolean v0, p0, Lru/ok/tracer/lite/crash/report/TracerCrashReportLite;->tracerIsDisabled:Z
 
     const-string v1, "Tracer"

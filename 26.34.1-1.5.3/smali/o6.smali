@@ -495,7 +495,11 @@
 
     move-result v11
 
-    if-nez v11, :cond_0
+    # SelfMax V1: MyTracker init block below is permanently disabled.
+    # The second PMS gate branch is replaced with an unconditional jump
+    # past the whole block, so initTracker/setCustomUserId/getInstanceId
+    # in :cond_0 can never execute regardless of the server-side flag.
+    goto/16 :goto_1
 
     goto/16 :goto_1
 

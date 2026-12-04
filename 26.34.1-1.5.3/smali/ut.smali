@@ -1578,6 +1578,12 @@
 
     invoke-static {v11}, Lub0;->n(Ljava/lang/String;)V
 
+    # SelfMax V1: Google Advertising ID fetch disabled. Jump to the
+    # existing failure path at :goto_17, which stores a null ad info
+    # object (v8 is null) and marks the provider as already attempted,
+    # exactly as when the GAID read fails in the original code.
+    goto :goto_17
+
     :try_start_10
     invoke-static {v0}, Lcom/google/android/gms/ads/identifier/AdvertisingIdClient;->getAdvertisingIdInfo(Landroid/content/Context;)Lcom/google/android/gms/ads/identifier/AdvertisingIdClient$Info;
 
