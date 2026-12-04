@@ -11,6 +11,8 @@ public interface SharedPreferences {
 
     String getString(String key, String defValue);
 
+    java.util.Map<String, ?> getAll();
+
     Editor edit();
 
     interface Editor {

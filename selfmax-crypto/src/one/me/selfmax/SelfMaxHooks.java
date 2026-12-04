@@ -143,18 +143,37 @@ public final class SelfMaxHooks {
             if (!SelfMaxCrypto.looksEncrypted(rawText)) {
                 return display;
             }
-            if (!SelfMaxStore.isEnabled(ctx, chatId)) {
-                return display;
+            if (SelfMaxStore.isEnabled(ctx, chatId)) {
+                byte[] key = SelfMaxStore.getKey(ctx, chatId);
+                if (key != null) {
+                    String plain = SelfMaxCrypto.decrypt(chatId, key, rawText);
+                    if (plain != null) {
+                        return plain;
+                    }
+                }
             }
-            byte[] key = SelfMaxStore.getKey(ctx, chatId);
-            if (key == null) {
-                return display;
+            // Fallback: the chat id a loaded message carries is not
+            // guaranteed to be the id the send path paired this chat
+            // under (the send path takes the id from the chat screen's
+            // Chat model, the render path from the message row). Try
+            // every held key, each with its own stored id feeding the
+            // salt/AAD, so a match is still an exact cryptographic
+            // match, never a guess.
+            java.util.Map<Long, byte[]> all = SelfMaxStore.getAllKeys(ctx);
+            for (java.util.Map.Entry<Long, byte[]> e : all.entrySet()) {
+                if (e.getKey() == chatId) {
+                    continue;
+                }
+                String plain = SelfMaxCrypto.decrypt(
+                        e.getKey(), e.getValue(), rawText);
+                if (plain != null) {
+                    return plain;
+                }
             }
-            String plain = SelfMaxCrypto.decrypt(chatId, key, rawText);
-            if (plain == null) {
+            if (!all.isEmpty()) {
                 return WRONG_KEY_PLACEHOLDER;
             }
-            return plain;
+            return display;
         } catch (Throwable t) {
             return display;
         }

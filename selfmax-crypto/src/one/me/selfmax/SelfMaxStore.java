@@ -29,6 +29,12 @@ public final class SelfMaxStore {
     // re-reading SharedPreferences for every encrypted-looking message
     // in a chat that was never paired.
     private static final Set<Long> NO_KEY_CACHE = new HashSet<Long>();
+    // Snapshot of every stored key, keyed by the chat id it was stored
+    // under. The render path uses it as a fallback: the chat id carried
+    // by a loaded message is not guaranteed to be the same id the send
+    // path paired under, so a message is tried against every held key
+    // (the key's own stored id feeds the salt/AAD, so a match is exact).
+    private static Map<Long, byte[]> ALL_KEYS_CACHE = null;
 
     private SelfMaxStore() {
     }
@@ -96,6 +102,59 @@ public final class SelfMaxStore {
         return getKey(ctx, chatId) != null;
     }
 
+    /**
+     * Every stored chat key, keyed by the chat id it was stored under.
+     * Used by the render fallback. Never throws; empty when storage
+     * fails or nothing is paired.
+     */
+    public static Map<Long, byte[]> getAllKeys(Context ctx) {
+        synchronized (KEY_CACHE) {
+            if (ALL_KEYS_CACHE != null) {
+                return ALL_KEYS_CACHE;
+            }
+        }
+        Map<Long, byte[]> out = new HashMap<Long, byte[]>();
+        try {
+            Map<String, ?> all = prefs(ctx).getAll();
+            for (Map.Entry<String, ?> e : all.entrySet()) {
+                String name = e.getKey();
+                if (name == null || !name.startsWith("key_")) {
+                    continue;
+                }
+                long id;
+                try {
+                    id = Long.parseLong(name.substring(4));
+                } catch (NumberFormatException nfe) {
+                    continue;
+                }
+                Object v = e.getValue();
+                if (!(v instanceof String)) {
+                    continue;
+                }
+                try {
+                    byte[] key = Base64.decode((String) v, Base64.NO_WRAP);
+                    if (key.length == 32) {
+                        out.put(id, key);
+                    }
+                } catch (Throwable ignored) {
+                    // A single corrupt entry must not break the rest.
+                }
+            }
+        } catch (Throwable t) {
+            // Fall through with whatever was collected.
+        }
+        synchronized (KEY_CACHE) {
+            ALL_KEYS_CACHE = out;
+        }
+        return out;
+    }
+
+    private static void invalidateAllKeys() {
+        synchronized (KEY_CACHE) {
+            ALL_KEYS_CACHE = null;
+        }
+    }
+
     /** Derives the key from a phrase, stores it, and enables the chat. */
     public static boolean setPhrase(Context ctx, long chatId, String phrase) {
         try {
@@ -113,6 +172,7 @@ public final class SelfMaxStore {
                     KEY_CACHE.put(chatId, key);
                     NO_KEY_CACHE.remove(chatId);
                 }
+                invalidateAllKeys();
             }
             return ok;
         } catch (Throwable t) {
@@ -142,5 +202,6 @@ public final class SelfMaxStore {
             KEY_CACHE.remove(chatId);
             NO_KEY_CACHE.add(chatId);
         }
+        invalidateAllKeys();
     }
 }

@@ -57,6 +57,11 @@ public final class SelfMaxHooksTest {
         }
 
         @Override
+        public Map<String, ?> getAll() {
+            return new HashMap<String, Object>(map);
+        }
+
+        @Override
         public Editor edit() {
             return new Editor() {
                 @Override
@@ -137,6 +142,14 @@ public final class SelfMaxHooksTest {
         check("render decrypts the wire text back",
                 "hello".equals(SelfMaxHooks.onRender(
                         ctx, chatId, wire.toString(), wire.toString())));
+        check("render decrypts even when the message carries a different chat id",
+                "hello".equals(SelfMaxHooks.onRender(
+                        ctx, chatId + 777, wire.toString(), wire.toString())));
+        MapContext other = new MapContext();
+        SelfMaxHooks.onSend(other, 999L, "/smx another phrase");
+        check("render with only a wrong key held shows the placeholder",
+                SelfMaxHooks.WRONG_KEY_PLACEHOLDER.equals(SelfMaxHooks.onRender(
+                        other, 999L, wire.toString(), wire.toString())));
         check("command /smx off is consumed",
                 SelfMaxHooks.onSend(ctx, chatId, "/smx off") == null);
         check("send after /smx off returns plaintext again",
