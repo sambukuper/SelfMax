@@ -1,0 +1,24 @@
+PASS: deriveKey returns 32 bytes
+PASS: phrase normalization gives same key
+PASS: chat-bound salt gives different key per chat
+PASS: different phrase gives different key
+PASS: pairing has SMX1. prefix
+PASS: pairing round-trip
+PASS: pairing rejects foreign string
+PASS: pairing rejects bad base64
+PASS: cyrillic codec round-trip
+PASS: cyrillic codec rejects latin
+PASS: cyrillic codec survives case and whitespace mangling
+PASS: encrypt produces wire text
+PASS: wire looks encrypted
+PASS: round-trip decrypts
+PASS: empty plaintext round-trips
+PASS: wrong key fails
+PASS: cross-chat key fails
+PASS: right key but wrong chat id fails
+PASS: tampered wire fails
+PASS: plain russian text is not an envelope
+PASS: over-long message refused
+PASS: envelope header is 53 58 01
+PASS: empty message envelope is 31 bytes
+ALL 23 CHECKS PASSED
