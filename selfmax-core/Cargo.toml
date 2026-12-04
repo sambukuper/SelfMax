@@ -1,0 +1,23 @@
+[package]
+name = "selfmax-core"
+version = "0.1.0"
+edition = "2021"
+description = "SelfMax V3 Rust core: V2 chat encryption (KDF, AES-256-GCM, wire encoding, pairing)"
+license = "GPL-3.0-only"
+
+[lib]
+name = "selfmax_core"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+aes-gcm = "0.10"
+pbkdf2 = "0.12"
+sha2 = "0.10"
+base64ct = { version = "1", features = ["alloc"] }
+unicode-normalization = "0.1"
+jni = "0.21"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
