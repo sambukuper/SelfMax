@@ -14,9 +14,11 @@ on:
 permissions:
   contents: write
 
-# Test-build signing password. The keystore is generated fresh inside the
-# runner on every run and never leaves it, so this signature is only good
-# for installing and testing the build, not for distribution.
+# Fallback signing password, used only when the permanent release key is
+# not available (see the "Prepare the signing key" step): the keystore is
+# then generated fresh inside the runner on every run and never leaves it,
+# so that signature is only good for installing and testing the build, not
+# for distribution, and builds signed that way cannot update each other.
 env:
   SIGNING_PASSWORD: selfmax-test-build
 
@@ -102,27 +104,53 @@ jobs:
           "${build_tools}zipalign" -h > /dev/null 2>&1 || true
           "${build_tools}apksigner" --version
 
-      - name: Generate the ephemeral signing key
+      # Preferred: the permanent SelfMax release key, held in the
+      # SIGNING_KEYSTORE_BASE64 and SIGNING_PASSWORD repository secrets, so
+      # every release build carries the same signature and can update the
+      # previous one. Fallback: an ephemeral per-run key, so forks and
+      # local runs without the secrets still produce an installable APK.
+      - name: Prepare the signing key
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          RELEASE_SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          keytool -genkeypair -v \
-            -keystore selfmax.keystore \
-            -alias selfmax \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" \
-            -dname "CN=SelfMax"
+          set -euo pipefail
+          if [ -n "${SIGNING_KEYSTORE_BASE64:-}" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > selfmax-release.keystore
+            {
+              echo "KEYSTORE_FILE=selfmax-release.keystore"
+              echo "KEYSTORE_PASSWORD=$RELEASE_SIGNING_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the permanent SelfMax release key from repository secrets."
+          else
+            keytool -genkeypair -v \
+              -keystore selfmax.keystore \
+              -alias selfmax \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" \
+              -dname "CN=SelfMax"
+            {
+              echo "KEYSTORE_FILE=selfmax.keystore"
+              echo "KEYSTORE_PASSWORD=$SIGNING_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "SIGNING_KEYSTORE_BASE64 secret is not set; signing with an ephemeral test-build key."
+          fi
 
       - name: Align and sign the APK
         run: |
           set -euo pipefail
           "$BUILD_TOOLS_DIR/zipalign" -p -f 4 SelfMax-V1-unsigned.apk SelfMax-V1-aligned.apk
           "$BUILD_TOOLS_DIR/apksigner" sign \
-            --ks selfmax.keystore \
+            --ks "$KEYSTORE_FILE" \
             --ks-key-alias selfmax \
-            --ks-pass "pass:$SIGNING_PASSWORD" \
-            --key-pass "pass:$SIGNING_PASSWORD" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --key-pass "pass:$KEYSTORE_PASSWORD" \
             --out SelfMax-V1.apk \
             SelfMax-V1-aligned.apk
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose SelfMax-V1.apk
+          # Print the signing certificate fingerprint so the log shows
+          # which key actually signed this build (permanent or ephemeral).
+          "$BUILD_TOOLS_DIR/apksigner" verify --print-certs SelfMax-V1.apk
 
       - name: Upload the signed APK
         uses: actions/upload-artifact@v4
