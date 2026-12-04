@@ -73,11 +73,16 @@ public final class SelfMaxHooks {
                             : "SelfMax: encryption is OFF for this chat");
                     break;
                 case DEBUG:
+                    // Two short toasts: one long message gets ellipsized
+                    // on device, so the render diagnosis gets its own
+                    // toast, shown first because it is the one that
+                    // decides the next fix.
+                    toast(ctx, "SelfMax render: calls=" + renderCalls
+                            + " last=" + lastRenderDiag);
                     toast(ctx, "SelfMax debug: chat=" + chatId
                             + " enabled=" + SelfMaxStore.isEnabled(ctx, chatId)
                             + " key=" + SelfMaxStore.hasKey(ctx, chatId)
-                            + " keys=" + SelfMaxStore.getAllKeys(ctx).size()
-                            + " render=" + renderCalls + " " + lastRenderDiag);
+                            + " keys=" + SelfMaxStore.getAllKeys(ctx).size());
                     break;
                 default:
                     toast(ctx, cmd.error != null ? cmd.error : SelfMaxCommand.USAGE);
