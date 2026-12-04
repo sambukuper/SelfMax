@@ -26,6 +26,36 @@ public final class SelfMaxHooks {
     // held key opens it, "nokey" means no key is stored.
     public static volatile int renderCalls = 0;
     public static volatile String lastRenderDiag = "none";
+    // Toast-short form of the last render diagnosis, kept alongside
+    // lastRenderDiag because a toast ellipsizes a long line.
+    public static volatile String lastRenderShort = "none";
+
+    // Send diagnostics, read by /smx debug. lastSendFp is the
+    // fingerprint of the wire the send hook last produced; lastSendDiag
+    // adds the self-test (decrypting that wire with the same key and
+    // chat id must succeed). sendWireRenderDiag records the render
+    // outcome for that exact wire ("ok", "wrongkey", "nokey", "none"
+    // when the renderer never saw it): comparing the send fingerprint
+    // with what the render hook saw is what separates a key problem
+    // from a wire that was changed between send and render.
+    public static volatile String lastSendFp = null;
+    public static volatile String lastSendDiag = "none";
+    public static volatile String sendWireRenderDiag = "none";
+
+    /** Records a render outcome in both diag forms, and notes when the rendered wire is the one the send hook last produced. */
+    private static void recordRender(long chatId, boolean rawEnc, boolean dispEnc,
+                                     String fp, String outcome) {
+        lastRenderDiag = "chat=" + chatId
+                + " raw=" + (rawEnc ? "Y" : "N")
+                + " disp=" + (dispEnc ? "Y" : "N") + " "
+                + (fp != null ? fp + " " : "") + outcome;
+        lastRenderShort = outcome
+                + " r" + (rawEnc ? "Y" : "N") + "d" + (dispEnc ? "Y" : "N") + " "
+                + (fp != null ? fp : "len=? h=?");
+        if (fp != null && fp.equals(lastSendFp)) {
+            sendWireRenderDiag = outcome;
+        }
+    }
 
     private SelfMaxHooks() {
     }
@@ -73,12 +103,16 @@ public final class SelfMaxHooks {
                             : "SelfMax: encryption is OFF for this chat");
                     break;
                 case DEBUG:
-                    // Two short toasts: one long message gets ellipsized
-                    // on device, so the render diagnosis gets its own
-                    // toast, shown first because it is the one that
-                    // decides the next fix.
-                    toast(ctx, "SelfMax render: calls=" + renderCalls
-                            + " last=" + lastRenderDiag);
+                    // Three short toasts: a long line gets ellipsized
+                    // on device, so each toast carries one diagnosis
+                    // and the most important facts come first.
+                    toast(ctx, "SelfMax render: " + lastRenderShort);
+                    if ("none".equals(lastSendDiag)) {
+                        toast(ctx, "SelfMax send: none");
+                    } else {
+                        toast(ctx, "SelfMax send: " + lastSendDiag
+                                + " render=" + sendWireRenderDiag);
+                    }
                     toast(ctx, "SelfMax debug: chat=" + chatId
                             + " enabled=" + SelfMaxStore.isEnabled(ctx, chatId)
                             + " key=" + SelfMaxStore.hasKey(ctx, chatId)
@@ -134,6 +168,18 @@ public final class SelfMaxHooks {
                 toast(ctx, "SelfMax: message too long for encryption, not sent");
                 return null;
             }
+            // Diagnosis for the 1.0.6-1.0.9 wrongkey bug: fingerprint
+            // the wire that is about to be sent, and self-test it
+            // (decrypting with the same key and chat id must succeed).
+            // If the render hook later sees this exact fingerprint but
+            // still reports wrongkey, the key is at fault; if it never
+            // sees it, the wire was changed between send and render.
+            lastSendFp = SelfMaxCrypto.fingerprint(wire);
+            String hash = SelfMaxCrypto.fingerprintHash(wire);
+            String self = SelfMaxCrypto.decrypt(chatId, key, wire);
+            lastSendDiag = "h=" + (hash != null ? hash : "?")
+                    + " self=" + (self != null ? "ok" : "fail");
+            sendWireRenderDiag = "none";
             return wire;
         } catch (Throwable t) {
             // The store already fails to "off / no key" on its own
@@ -183,15 +229,13 @@ public final class SelfMaxHooks {
             if (wire == null) {
                 return display;
             }
-            String diag = "chat=" + chatId
-                    + " raw=" + (rawEnc ? "Y" : "N")
-                    + " disp=" + (dispEnc ? "Y" : "N") + " ";
+            String fp = SelfMaxCrypto.fingerprint(wire);
             if (SelfMaxStore.isEnabled(ctx, chatId)) {
                 byte[] key = SelfMaxStore.getKey(ctx, chatId);
                 if (key != null) {
                     String plain = SelfMaxCrypto.decrypt(chatId, key, wire);
                     if (plain != null) {
-                        lastRenderDiag = diag + "ok";
+                        recordRender(chatId, rawEnc, dispEnc, fp, "ok");
                         return plain;
                     }
                 }
@@ -211,23 +255,23 @@ public final class SelfMaxHooks {
                 String plain = SelfMaxCrypto.decrypt(
                         e.getKey(), e.getValue(), wire);
                 if (plain != null) {
-                    lastRenderDiag = diag + "ok";
+                    recordRender(chatId, rawEnc, dispEnc, fp, "ok");
                     return plain;
                 }
                 if (e.getKey() != chatId) {
                     plain = SelfMaxCrypto.decrypt(
                             chatId, e.getValue(), wire);
                     if (plain != null) {
-                        lastRenderDiag = diag + "ok";
+                        recordRender(chatId, rawEnc, dispEnc, fp, "ok");
                         return plain;
                     }
                 }
             }
             if (!all.isEmpty()) {
-                lastRenderDiag = diag + "wrongkey";
+                recordRender(chatId, rawEnc, dispEnc, fp, "wrongkey");
                 return WRONG_KEY_PLACEHOLDER;
             }
-            lastRenderDiag = diag + "nokey";
+            recordRender(chatId, rawEnc, dispEnc, fp, "nokey");
             return display;
         } catch (Throwable t) {
             return display;

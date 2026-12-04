@@ -221,6 +221,41 @@ public final class SelfMaxCrypto {
                 && raw[0] == MAGIC_0 && raw[1] == MAGIC_1 && raw[2] == VERSION;
     }
 
+    private static int fnv1a(byte[] data) {
+        int hash = 0x811c9dc5;
+        for (byte b : data) {
+            hash ^= (b & 0xFF);
+            hash *= 0x01000193;
+        }
+        return hash;
+    }
+
+    /**
+     * Short fingerprint of a wire string: decoded byte length plus an
+     * FNV-1a hash of the decoded envelope bytes, e.g. "len=132 h=9f3ac21e".
+     * Null when the string does not decode. Whitespace differences do
+     * not change it, so it compares the actual cryptographic input:
+     * two wires with equal fingerprints are byte-identical envelopes,
+     * and a wire whose fingerprint differs from the one that was sent
+     * was changed somewhere between send and render.
+     */
+    public static String fingerprint(String wire) {
+        byte[] env = decodeCyrillic(wire);
+        if (env == null) {
+            return null;
+        }
+        return "len=" + env.length + " h=" + String.format("%08x", fnv1a(env));
+    }
+
+    /** The 8-hex-char hash part of fingerprint(), or null when undecodable. */
+    public static String fingerprintHash(String wire) {
+        byte[] env = decodeCyrillic(wire);
+        if (env == null) {
+            return null;
+        }
+        return String.format("%08x", fnv1a(env));
+    }
+
     /**
      * Encrypts plaintext for a chat. Returns the wire string, or null when
      * encryption fails or the wire form would exceed MAX_WIRE_CHARS
